@@ -88,3 +88,12 @@ brew audit --cask --online krateos-bv/xenia-talk/xenia-files
 
 Xenia Talk is distributed under the AGPLv3 and Xenia Files under the GPLv2 or later.
 Neither is affiliated with, or endorsed by, Nextcloud GmbH.
+
+## How the casks stay current
+
+The `Bump casks` workflow (hourly, or run it by hand) checks the latest published
+release of files-desktop and talk-desktop. When it is newer than the cask, it opens
+a PR that changes only `version` and `sha256` (the digest GitHub stored for the
+asset, cross-checked against the release's `SHA256SUMS`) and starts `Cask check` on
+it. Unsigned or incomplete releases and anything older than the cask are skipped.
+Merge the PR when every check is green.
