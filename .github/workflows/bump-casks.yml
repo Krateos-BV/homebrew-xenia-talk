@@ -1,0 +1,90 @@
+# XEN-480: opens a PR that bumps a cask when its source repo has a newer published
+# release. Pull, not push: a release published with the workflow token cannot start
+# workflows elsewhere, and a PR opened with that token does not start pull_request
+# workflows. So this job (a) polls the two public source repos with the read-only
+# default token, (b) opens the PR itself, and (c) starts cask-check on the PR branch
+# by workflow_dispatch (the one event the workflow token may start). The check runs
+# attach to the PR's head commit. The bot never merges; the all-green rule is applied
+# by a person or the coordinating session.
+name: Bump casks
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  bump:
+    name: bump ${{ matrix.cask }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cask: xenia-files
+            repo: Krateos-BV/files-desktop
+            asset: "Xenia-Files-v{version}-macos-arm64-signed.dmg"
+          - cask: xenia-talk
+            repo: Krateos-BV/talk-desktop
+            asset: "Xenia.Talk-macos-universal.zip"
+    concurrency:
+      group: bump-${{ matrix.cask }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Look for a newer release
+        id: bump
+        run: .github/scripts/bump-cask.sh "${{ matrix.cask }}" "${{ matrix.repo }}" "${{ matrix.asset }}"
+
+      - name: Skip when a bump PR or branch already exists
+        id: existing
+        if: steps.bump.outputs.bumped == 'true'
+        env:
+          BRANCH: bump/${{ matrix.cask }}-${{ steps.bump.outputs.version }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "${BRANCH}" >/dev/null 2>&1; then
+            echo "Branch ${BRANCH} already exists; nothing to do."
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Open the bump PR and start cask-check on it
+        if: steps.bump.outputs.bumped == 'true' && steps.existing.outputs.skip == 'false'
+        env:
+          BRANCH: bump/${{ matrix.cask }}-${{ steps.bump.outputs.version }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          SHA: ${{ steps.bump.outputs.sha }}
+          CASK: ${{ matrix.cask }}
+          SOURCE: ${{ matrix.repo }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add "Casks/${CASK}.rb"
+          git commit -m "${CASK}: bump to ${VERSION} (XEN-480)"
+          git push origin "${BRANCH}"
+          body="Automatic bump of \`${CASK}\` to ${VERSION}, opened by the Bump casks workflow (XEN-480).
+
+          - Release: https://github.com/${SOURCE}/releases/tag/v${VERSION}
+          - sha256 \`${SHA}\` is the digest GitHub stored for the asset and equals the release's SHA256SUMS line.
+          - cask-check is started on this branch by the workflow; it reports on this PR's head commit. Merge only when every check is green."
+          if ! gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="${CASK}: bump to ${VERSION}" \
+               -f head="${BRANCH}" -f base=main -f body="${body}" --jq .html_url; then
+            echo "::error::Could not open the PR. If the message says Actions may not create pull requests, turn on 'Allow GitHub Actions to create and approve pull requests' in this repository's Actions settings. The branch ${BRANCH} is pushed: https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}"
+            exit 1
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/cask-check.yml/dispatches" -f ref="${BRANCH}"
