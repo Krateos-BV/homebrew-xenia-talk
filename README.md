@@ -101,3 +101,8 @@ Merge the PR when every check is green.
 If the branch is pushed but the PR cannot be opened, every run fails until it can.
 If a bump PR is closed without merging, the workflow warns and does not reopen it;
 delete its `bump/...` branch to get a new one.
+
+GitHub disables scheduled workflows after 60 days without repository activity, so
+each run also re-enables `Bump casks` (XEN-534). GitHub does not document that this
+prevents the disable. If the casks fall behind, check the workflow's page under
+Actions and press "Enable workflow" if it is shown.
