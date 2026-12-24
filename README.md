@@ -97,3 +97,7 @@ a PR that changes only `version` and `sha256` (the digest GitHub stored for the
 asset, cross-checked against the release's `SHA256SUMS`) and starts `Cask check` on
 it. Unsigned or incomplete releases and anything older than the cask are skipped.
 Merge the PR when every check is green.
+
+If the branch is pushed but the PR cannot be opened, every run fails until it can.
+If a bump PR is closed without merging, the workflow warns and does not reopen it;
+delete its `bump/...` branch to get a new one.

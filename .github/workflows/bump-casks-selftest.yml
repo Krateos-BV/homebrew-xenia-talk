@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/scripts/bump-cask.sh"
       - ".github/scripts/test-bump-cask.sh"
+      - ".github/scripts/open-bump-pr.sh"
+      - ".github/scripts/test-open-bump-pr.sh"
       - ".github/workflows/bump-casks.yml"
       - ".github/workflows/bump-casks-selftest.yml"
   workflow_dispatch:
@@ -21,3 +23,4 @@ jobs:
         with:
           persist-credentials: false
       - run: .github/scripts/test-bump-cask.sh
+      - run: .github/scripts/test-open-bump-pr.sh
