@@ -101,3 +101,13 @@ Merge the PR when every check is green.
 If the branch is pushed but the PR cannot be opened, every run fails until it can.
 If a bump PR is closed without merging, the workflow warns and does not reopen it;
 delete its `bump/...` branch to get a new one.
+
+GitHub disables scheduled workflows in a public repository after 60 days without
+repository activity, which would stop `Bump casks` without a failed run. If a
+release has no bump PR after a few hours, open the workflow under Actions and press
+"Enable workflow" if it is shown, then "Run workflow". The same from a terminal:
+
+```
+gh workflow enable bump-casks.yml -R Krateos-BV/homebrew-xenia-talk
+gh workflow run bump-casks.yml -R Krateos-BV/homebrew-xenia-talk
+```
