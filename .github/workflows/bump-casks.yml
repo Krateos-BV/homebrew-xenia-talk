@@ -47,44 +47,14 @@ jobs:
         id: bump
         run: .github/scripts/bump-cask.sh "${{ matrix.cask }}" "${{ matrix.repo }}" "${{ matrix.asset }}"
 
-      - name: Skip when a bump PR or branch already exists
-        id: existing
-        if: steps.bump.outputs.bumped == 'true'
-        env:
-          BRANCH: bump/${{ matrix.cask }}-${{ steps.bump.outputs.version }}
-        run: |
-          set -euo pipefail
-          if git ls-remote --exit-code --heads origin "${BRANCH}" >/dev/null 2>&1; then
-            echo "Branch ${BRANCH} already exists; nothing to do."
-            echo "skip=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "skip=false" >> "${GITHUB_OUTPUT}"
-          fi
-
+      # XEN-533: decides by the pull request, not the branch, so a pushed branch
+      # without a PR is retried every run and fails until the PR exists.
       - name: Open the bump PR and start cask-check on it
-        if: steps.bump.outputs.bumped == 'true' && steps.existing.outputs.skip == 'false'
+        if: steps.bump.outputs.bumped == 'true'
         env:
           BRANCH: bump/${{ matrix.cask }}-${{ steps.bump.outputs.version }}
           VERSION: ${{ steps.bump.outputs.version }}
           SHA: ${{ steps.bump.outputs.sha }}
           CASK: ${{ matrix.cask }}
           SOURCE: ${{ matrix.repo }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "${BRANCH}"
-          git add "Casks/${CASK}.rb"
-          git commit -m "${CASK}: bump to ${VERSION} (XEN-480)"
-          git push origin "${BRANCH}"
-          body="Automatic bump of \`${CASK}\` to ${VERSION}, opened by the Bump casks workflow (XEN-480).
-
-          - Release: https://github.com/${SOURCE}/releases/tag/v${VERSION}
-          - sha256 \`${SHA}\` is the digest GitHub stored for the asset and equals the release's SHA256SUMS line.
-          - cask-check is started on this branch by the workflow; it reports on this PR's head commit. Merge only when every check is green."
-          if ! gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="${CASK}: bump to ${VERSION}" \
-               -f head="${BRANCH}" -f base=main -f body="${body}" --jq .html_url; then
-            echo "::error::Could not open the PR. If the message says Actions may not create pull requests, turn on 'Allow GitHub Actions to create and approve pull requests' in this repository's Actions settings. The branch ${BRANCH} is pushed: https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}"
-            exit 1
-          fi
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/cask-check.yml/dispatches" -f ref="${BRANCH}"
+        run: .github/scripts/open-bump-pr.sh
