@@ -1,6 +1,9 @@
 # Checks the casks on a real Mac: style, online audit, install from the published
 # artifact, Gatekeeper assessment of the installed app, and uninstall --zap.
 # xenia-talk also installs the cask from main first and upgrades over it.
+# Only the casks a branch changes are checked (XEN-480). The online audit fails a
+# cask that is behind its latest release, so checking the untouched one made the
+# Files and Talk bump PRs block each other.
 # Runs on GitHub-hosted macOS (public repo, no secrets used). XEN-348, XEN-349.
 name: Cask check
 
@@ -16,7 +19,47 @@ permissions:
   contents: read
 
 jobs:
+  # Changed cask: its job runs, with the online audit. Changed workflow: both jobs
+  # run, online audit only for changed casks. Neither (manual run on main): both
+  # jobs run with the online audit.
+  changes:
+    name: which casks to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.pick.outputs.files }}
+      files-online: ${{ steps.pick.outputs.files-online }}
+      talk: ${{ steps.pick.outputs.talk }}
+      talk-online: ${{ steps.pick.outputs.talk-online }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: pick
+        run: |
+          set -euo pipefail
+          # Changes made by this branch since it left main (not what main gained since).
+          list="$(git diff --name-only origin/main...HEAD)"
+          changed() { grep -qxF "$1" <<<"${list}" && echo true || echo false; }
+          files="$(changed Casks/xenia-files.rb)"
+          talk="$(changed Casks/xenia-talk.rb)"
+          workflow="$(changed .github/workflows/cask-check.yml)"
+          run_files="${files}"; run_talk="${talk}"
+          if [ "${workflow}" = true ]; then
+            run_files=true; run_talk=true
+          elif [ "${files}" = false ] && [ "${talk}" = false ]; then
+            run_files=true; run_talk=true; files=true; talk=true
+          fi
+          {
+            echo "files=${run_files}"; echo "files-online=${files}"
+            echo "talk=${run_talk}"; echo "talk-online=${talk}"
+          } | tee -a "${GITHUB_OUTPUT}"
+
   xenia-files:
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
     name: xenia-files (style, audit, install, Gatekeeper, zap)
     runs-on: macos-15
     timeout-minutes: 30
@@ -46,8 +89,14 @@ jobs:
       - name: brew style
         run: brew style krateos-bv/xenia-talk/xenia-files
 
-      - name: brew audit (online)
-        run: brew audit --cask --online krateos-bv/xenia-talk/xenia-files
+      - name: brew audit (online when this branch changes the cask)
+        env:
+          ONLINE: ${{ needs.changes.outputs.files-online }}
+        run: |
+          set -euo pipefail
+          args=(--cask)
+          if [ "${ONLINE}" = true ]; then args+=(--online); fi
+          brew audit "${args[@]}" krateos-bv/xenia-talk/xenia-files
 
       - name: brew install
         run: brew install --cask krateos-bv/xenia-talk/xenia-files
@@ -69,6 +118,8 @@ jobs:
           test ! -e "/Applications/Xenia Files.app"
 
   xenia-talk:
+    needs: changes
+    if: needs.changes.outputs.talk == 'true'
     name: xenia-talk (style, audit, upgrade from main, Gatekeeper, zap)
     runs-on: macos-15
     timeout-minutes: 30
@@ -121,8 +172,14 @@ jobs:
       - name: brew style
         run: brew style krateos-bv/xenia-talk/xenia-talk
 
-      - name: brew audit (online)
-        run: brew audit --cask --online krateos-bv/xenia-talk/xenia-talk
+      - name: brew audit (online when this branch changes the cask)
+        env:
+          ONLINE: ${{ needs.changes.outputs.talk-online }}
+        run: |
+          set -euo pipefail
+          args=(--cask)
+          if [ "${ONLINE}" = true ]; then args+=(--online); fi
+          brew audit "${args[@]}" krateos-bv/xenia-talk/xenia-talk
 
       - name: brew upgrade over the main install
         run: |
