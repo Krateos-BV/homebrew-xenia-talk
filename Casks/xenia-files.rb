@@ -1,6 +1,6 @@
 cask "xenia-files" do
-  version "26.11.19"
-  sha256 "ccc87df707b15f32ceab4c5082d1698b4c2f09a1892d2d7bd6464c5a963122b1"
+  version "26.12.24"
+  sha256 "eb85c433489cc9a7d3d9efb8aaa1cb81e0f1539406ddf6a48e5d7975bcd261f2"
 
   url "https://github.com/Krateos-BV/files-desktop/releases/download/v#{version}/Xenia-Files-v#{version}-macos-arm64-signed.dmg"
   name "Xenia Files"
