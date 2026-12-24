@@ -111,11 +111,30 @@ jobs:
           xcrun stapler validate "${APP}"
           spctl --assess --type execute --verbose=4 "${APP}"
 
-      - name: brew uninstall --zap
+      # A runner never signs in, so create what a signed-in install leaves behind
+      # (listed on a real Mac, XEN-418) and check zap removes all of it, and only it.
+      - name: brew uninstall --zap removes what a signed-in install leaves
         run: |
           set -euo pipefail
+          app=eu.xeniacloud.desktopclient
+          broker=HKHX362RBY.${app}.FinderSyncBroker
+          left=("${HOME}/Library/Group Containers/HKHX362RBY.${app}")
+          for dir in "Application Scripts" "Containers"; do
+            for id in "${app}" "${app}.FileProviderExt" "${app}.FileProviderUIExt" "${app}.FinderSyncExt" "${broker}"; do
+              left+=("${HOME}/Library/${dir}/${id}")
+            done
+          done
+          left+=("${HOME}/Library/Application Scripts/HKHX362RBY.${app}")
+          keep="${HOME}/Library/Application Support/Xenia Talk"
+          mkdir -p "${left[@]}" "${keep}"
           brew uninstall --zap --cask krateos-bv/xenia-talk/xenia-files
           test ! -e "/Applications/Xenia Files.app"
+          status=0
+          for path in "${left[@]}"; do
+            if [ -e "${path}" ]; then echo "left behind: ${path}"; status=1; fi
+          done
+          test -d "${keep}"
+          exit "${status}"
 
   xenia-talk:
     needs: changes

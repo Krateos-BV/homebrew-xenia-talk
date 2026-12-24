@@ -19,15 +19,16 @@ cask "xenia-files" do
 
   uninstall quit: "eu.xeniacloud.desktopclient"
 
-  # Paths derived from APPLICATION_NAME, APPLICATION_REV_DOMAIN and DEVELOPMENT_TEAM
-  # in files-desktop NEXTCLOUD.cmake. Not yet checked against a signed-in install
-  # (CI only zaps a clean runner); confirm with `brew uninstall --zap` on one.
+  # The app and its extensions are sandboxed, so their settings live in containers
+  # named after the bundle identifiers: the main app's is the bare reverse domain,
+  # and the Finder broker's starts with the team ID. Synced files are not listed.
   zap trash: [
-    "~/Library/Application Scripts/eu.xeniacloud.desktopclient.*",
-    "~/Library/Application Scripts/HKHX362RBY.eu.xeniacloud.desktopclient",
+    "~/Library/Application Scripts/eu.xeniacloud.desktopclient*",
+    "~/Library/Application Scripts/HKHX362RBY.eu.xeniacloud.desktopclient*",
     "~/Library/Application Support/Xenia Files",
     "~/Library/Caches/Xenia Files",
-    "~/Library/Containers/eu.xeniacloud.desktopclient.*",
+    "~/Library/Containers/eu.xeniacloud.desktopclient*",
+    "~/Library/Containers/HKHX362RBY.eu.xeniacloud.desktopclient*",
     "~/Library/Group Containers/HKHX362RBY.eu.xeniacloud.desktopclient",
     "~/Library/Preferences/eu.xeniacloud.desktopclient.plist",
     "~/Library/Preferences/Xenia Files",
