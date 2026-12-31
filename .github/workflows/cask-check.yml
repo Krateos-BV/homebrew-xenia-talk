@@ -4,6 +4,8 @@
 # Only the casks a branch changes are checked (XEN-480). The online audit fails a
 # cask that is behind its latest release, so checking the untouched one made the
 # Files and Talk bump PRs block each other.
+# XEN-690: when the bump workflow starts this on a bump/ branch, a green check merges
+# the PR; anything else is retried once and then raised as an issue.
 # Runs on GitHub-hosted macOS (public repo, no secrets used). XEN-348, XEN-349.
 name: Cask check
 
@@ -14,6 +16,11 @@ on:
       - "Casks/xenia-talk.rb"
       - ".github/workflows/cask-check.yml"
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: "2 = this is the automatic retry of a failed bump check"
+        type: string
+        default: "1"
 
 permissions:
   contents: read
@@ -225,3 +232,50 @@ jobs:
           set -euo pipefail
           brew uninstall --zap --cask krateos-bv/xenia-talk/xenia-talk
           test ! -e "/Applications/Xenia Talk.app"
+
+  merge:
+    needs: [changes, xenia-files, xenia-talk]
+    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'bump/')
+    name: merge the bump PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # main's copy of the script, not the branch's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - run: .github/scripts/merge-bump-pr.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          FILES_RESULT: ${{ needs.xenia-files.result }}
+          TALK_RESULT: ${{ needs.xenia-talk.result }}
+
+  report:
+    needs: merge
+    if: always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'bump/') && needs.merge.result != 'success'
+    name: retry once, then open an issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - run: .github/scripts/report-bump.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          ATTEMPT: ${{ inputs.attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ASSIGNEE: xeniacloud

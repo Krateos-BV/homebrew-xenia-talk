@@ -96,7 +96,16 @@ release of files-desktop and talk-desktop. When it is newer than the cask, it op
 a PR that changes only `version` and `sha256` (the digest GitHub stored for the
 asset, cross-checked against the release's `SHA256SUMS`) and starts `Cask check` on
 it. Unsigned or incomplete releases and anything older than the cask are skipped.
-Merge the PR when every check is green.
+
+`Cask check` then merges the PR itself (XEN-690). It merges only a bot PR that
+changes nothing but `version` and `sha256`, after that cask's Mac job passed, and
+while that version is still the latest release. If the check fails or gets no Mac
+runner, it runs once more and then opens an issue.
+
+To hold back a release, mark it as pre-release before its bump PR merges. To undo
+a merged bump, revert the merge; the bot does not reopen it.
+
+The check installs the app but does not sign in.
 
 If the branch is pushed but the PR cannot be opened, every run fails until it can.
 If a bump PR is closed without merging, the workflow warns and does not reopen it;

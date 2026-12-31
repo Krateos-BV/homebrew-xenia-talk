@@ -4,8 +4,8 @@
 # workflows. So this job (a) polls the two public source repos with the read-only
 # default token, (b) opens the PR itself, and (c) starts cask-check on the PR branch
 # by workflow_dispatch (the one event the workflow token may start). The check runs
-# attach to the PR's head commit. The bot never merges; the all-green rule is applied
-# by a person or the coordinating session.
+# attach to the PR's head commit. cask-check merges the PR itself when it passes and
+# raises an issue when it does not (XEN-690).
 name: Bump casks
 
 on:

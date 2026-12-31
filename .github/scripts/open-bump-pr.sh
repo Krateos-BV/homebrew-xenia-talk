@@ -62,7 +62,7 @@ body="Automatic bump of \`${CASK}\` to ${VERSION}, opened by the Bump casks work
 
 - Release: https://github.com/${SOURCE}/releases/tag/v${VERSION}
 - sha256 \`${SHA}\` is the digest GitHub stored for the asset and equals the release's SHA256SUMS line.
-- cask-check is started on this branch by the workflow; it reports on this PR's head commit. Merge only when every check is green."
+- cask-check is started on this branch by the workflow; it reports on this PR's head commit. cask-check merges this PR when it passes, and opens an issue if it does not (XEN-690)."
 
 if ! gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="${CASK}: bump to ${VERSION}" \
 	-f head="${BRANCH}" -f base=main -f body="${body}" --jq .html_url; then
