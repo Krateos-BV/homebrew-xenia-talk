@@ -1,6 +1,6 @@
 cask "xenia-talk" do
-  version "26.12.30.0"
-  sha256 "0b37aa66b4fdc7c31c38795a812f9123c711a8dc5a773c47e295f073e320fda6"
+  version "26.12.31.0"
+  sha256 "97982f6f14735128bb583c58c4bbaa69aa4a64a036b56fe61e36af5939133e83"
 
   url "https://github.com/Krateos-BV/talk-desktop/releases/download/v#{version}/Xenia.Talk-macos-universal.zip"
   name "Xenia Talk"
